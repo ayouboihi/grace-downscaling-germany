@@ -1,17 +1,75 @@
-# Does downscaling GRACE help? A test at 3,207 groundwater wells in Germany
+# Downscaling GRACE groundwater for Germany, checked at 3,200 wells
 
 GRACE satellites weigh the water stored on land, but they only see it about 300 km wide.
-Many studies "downscale" GRACE to a few kilometres with machine learning and report better maps.
-This project builds a typical downscaling for Germany (1° → 0.1°, about 10 km) and asks one question
-the usual validation skips: **does the downscaled product match real wells better than plain GRACE does?**
+Many studies "downscale" GRACE to a few kilometres with machine learning. This project asks two questions for Germany:
 
-**Answer: practically no.** At 3,204 wells (2002–2022) the downscaled storage agrees with the wells no better than the
-original 1° GRACE cell (median r 0.60 for both). Two published 0.25° products, tested at the same wells, give the same
-picture: their fine detail changes the match by 0.005 or less compared with their own 1° or 3° average (annual means: up to 0.009).
+1. **Does the usual recipe help?** No. It matches real wells no better than plain GRACE does.
+2. **What does work?** Letting the model **learn from wells**, with GRACE as one input next to local weather, aquifer and soil.
+   At wells, regions and years it never saw, the median correlation rises from **0.65 (GRACE) to 0.76**,
+   and it sees differences inside a GRACE cell that GRACE cannot see (0.00 → 0.25).
+
+![What each input adds](figures/f5_supervised_gain.png)
+
+**Interactive map:** monthly groundwater level at 0.1° (about 10 km), February 2003 – December 2022: open `docs/index.html` with a local web server.
+
+![Maps](figures/f7_maps.png)
+
+## Part 1: a downscaling that learns from wells
+
+Target: the monthly level of each well, scaled with its own mean and spread. Training ends in 2012, the test runs from 2013 to 2022, and
+the test wells lie in 2° × 2° blocks whose wells were all left out of training. Each test well's own mean and spread up to 2012 are used
+to scale it, so the test is about ups and downs, not about the absolute level.
+
+| at 3,150 unseen wells, 93 test months | median r | wells with r > 0.8 | inside a 1° cell |
+|---|---:|---:|---:|
+| GRACE alone (COST-G, 1°) | 0.65 | 17 % | 0.00 |
+| Li & Kusche alone (0.25°) | 0.69 | 22 % | 0.07 |
+| model: local weather (1–60 months) | 0.70 | 22 % | 0.16 |
+| + aquifer, soil, terrain, land use | 0.72 | 27 % | 0.25 |
+| + GRACE | 0.74 | 30 % | 0.25 |
+| **+ all satellite products and ERA5-Land** | **0.76** | **36 %** | **0.25** |
+
+- **Gain over GRACE:** +0.084 per well (median; 95 % interval 0.071 to 0.118), better at 79 % of wells. Over Li & Kusche: +0.057 (0.028 to 0.091).
+- **The satellites add something:** +0.029 (0.021 to 0.041) on top of weather and aquifer. COST-G GRACE alone adds +0.013 (0.005 to 0.018).
+- **The local detail comes from weather and aquifer data, not from GRACE.** Adding GRACE leaves the score inside a cell unchanged.
+
+### How large must an area be?
+
+![Skill by scale](figures/f6_skill_by_scale.png)
+
+The same comparison with wells averaged over areas (model on the 0.1° grid without aquifer data, 104 test months):
+
+| median r | one well | 1° (~90 km) | 3° (~270 km) | Germany |
+|---|---:|---:|---:|---:|
+| GRACE (COST-G) | 0.64 | 0.79 | 0.82 | 0.90 |
+| Li & Kusche | 0.68 | 0.82 | 0.84 | **0.94** |
+| model, weather + satellites | **0.70** | **0.85** | **0.90** | 0.93 |
+
+For Germany as a whole the model is no better than Li & Kusche alone, and the values rest on one series
+(95 % interval 0.88 to 0.96 for both). A single well will not reach 0.95 from space: pumping, rivers and local geology are missing.
+
+### The map: model plus wells
+
+The map adds the wells back: the difference between wells and model is spread by kriging (range 24 km). Test on 2013–2022 with all wells closer than a given distance hidden:
+
+| nearest well used | 0.5 km | 5 km | 10 km | 20 km | 40 km | 80 km |
+|---|---:|---:|---:|---:|---:|---:|
+| **map (model + wells)** | 0.884 | **0.839** | **0.816** | 0.789 | 0.757 | 0.719 |
+| wells only, kriging | 0.872 | 0.835 | 0.812 | **0.791** | **0.766** | **0.733** |
+| wells only, inverse distance | **0.887** | 0.833 | 0.803 | 0.777 | 0.750 | 0.712 |
+
+- **Where wells are close, the wells do the work.** The model adds at most 0.007 per well (median) over kriging, nothing from 10 km on, and at 80 km the wells alone are slightly better (0.015).
+  In a country with this many wells, satellites hardly improve a map; their value is in regions without wells.
+- **Error:** half of the map has a well within about 10 km. The typical (median) error is 0.54 to 0.83 standard deviations,
+  measured in the same test and shown on the map. Read regions, not single squares.
+- **Odd wells are capped:** a well can pull the map by at most 3 standard deviations. One well in northern Bavaria rises by 32, probably not because of weather.
+- September 2017 to December 2018 are missing (gap between GRACE and GRACE-FO). Gaps of up to two months are interpolated.
+
+## Part 2: the usual recipe does not help
+
+Here the model learns GRACE itself from ERA5-Land at 1°, runs at 0.1°, and wells are used only for checking.
 
 ![Correlation with wells](figures/f1_correlation_with_wells.png)
-
-## Key results
 
 | | |
 |---|---|
@@ -26,7 +84,7 @@ picture: their fine detail changes the match by 0.005 or less compared with thei
 
 ![Trends](figures/f2_trends_grace_vs_wells.png)
 
-## Two published products at the same wells
+### Two published products at the same wells
 
 - **Li & Kusche (2026):** JPL mascons downscaled to 0.25° worldwide with an LSTM. They report a better match at 63 % of 26,881 wells.
 - **GLDAS-2.2 groundwater storage:** 0.25°, a land surface model that assimilates GRACE. Khadiri et al. (2026) downscale it to
@@ -56,14 +114,14 @@ to 1° and 3°, so only the added detail differs.
 - **Inside 3° blocks** both carry some local signal (r 0.15 and 0.13), about the same as ERA5-Land soil water alone (r 0.17).
 - The original JPL mascon grid was not tested; the 3° average of the downscaled product stands in for it.
 
-## Method
+## Method of part 2
 
 1. **Data**
    - GRACE / GRACE-FO terrestrial water storage, COST-G GravIS RL02 (GFZ), 1° grid, April 2002 – July 2026.
    - ERA5-Land monthly means, 0.1°: precipitation, evaporation, potential evaporation, runoff, temperature,
      snow and soil water in four layers (0–289 cm), 2001–2026, Central Europe (2–20° E, 44–57° N).
    - 3,207 groundwater wells with weekly levels 1991–2022 from all federal states (GEMS-GER, Ohmer et al. 2026),
-     averaged to months. **The wells are never used for training or tuning**; the model settings were fixed in advance.
+     averaged to months. **In part 2 the wells are never used for training or tuning**; the model settings were fixed in advance.
 2. **Downscaling** (the common statistical recipe, e.g. Pascal et al. 2022)
    - 18 features per month on the 0.1° grid: snow, soil water (also 1, 3 and 6 months earlier), weather anomalies,
      precipitation minus evaporation summed over 3, 6, 12, 24 and 48 months, runoff over 12 months, season.
@@ -92,7 +150,9 @@ to 1° and 3°, so only the added detail differs.
 
 ## Limits
 
-- Three products were tested: one common recipe (gradient boosting + residual correction) and two published ones.
+- Part 1 has one split into regions and one split into years, and one model type with settings fixed in advance.
+- The map uses only inputs that exist on the whole grid, so it does not contain the aquifer data of the best model.
+- In part 2, three products were tested: one common recipe (gradient boosting + residual correction) and two published ones.
   The result holds for Germany; regions with strong local pumping may differ.
 - Wells measure the water level at one point; GRACE and ERA5-Land are area averages. Correlation ignores the storage coefficient.
 - ERA5-Land has no groundwater and no human water use (pumping, irrigation, mining drainage).
@@ -108,6 +168,14 @@ to 1° and 3°, so only the added detail differs.
 ./run.sh scripts/07_gldas.py <project>   # GLDAS-2.2 from Google Earth Engine (needs a registered project)
 ./run.sh scripts/06_published_product.py JPL_mascon_downscaled-v2.0.nc   # Li & Kusche product, 2 GB, Zenodo 17265162
 ./run.sh scripts/05_figures.py
+# part 1: learning from wells
+./run.sh scripts/08_supervised.py    # what each input adds, unseen regions and years
+./run.sh scripts/09_cv.py weather    # also: grace, satellites. Model on the grid inputs, blocks hidden
+./run.sh scripts/10_kriging.py       # add the wells back, test by distance
+./run.sh scripts/11_scale.py         # skill by area size
+./run.sh scripts/12_map.py           # monthly maps and measured error -> docs/data
+./run.sh scripts/13_significance.py  # bootstrap intervals
+./run.sh scripts/14_figures_wells.py
 ```
 The well data (GEMS-GER) are not redistributed here; get them from the original source.
 

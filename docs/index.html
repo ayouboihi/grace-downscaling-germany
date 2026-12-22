@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Groundwater from space and wells | Germany, 2003–2022, monthly at 10 km</title>
+<meta name="description" content="Monthly groundwater maps of Germany at 0.1 degree, 2003 to 2022, from GRACE satellites, weather data and 3,202 wells, with a measured error for every place.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root { --bg:#0f1115; --panel:#171a21; --line:#2a2f3a; --text:#e6e8ec; --mute:#9aa3b2; --acc:#5aa0ec; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text);
+    font:14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  #map { position:absolute; inset:0 0 0 410px; background:#0f1115; }
+  #panel { position:absolute; left:0; top:0; bottom:0; width:410px; overflow-y:auto; padding:20px 20px 28px;
+    background:var(--panel); border-right:1px solid var(--line); }
+  h1 { font-size:19px; margin:0 0 6px; line-height:1.25; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.6px; color:var(--mute); margin:20px 0 8px; font-weight:600; }
+  .sub { color:var(--mute); margin:0 0 14px; font-size:13px; }
+  .seg { display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; margin:10px 0 12px; }
+  .seg.two { grid-template-columns:1fr 1fr; }
+  .seg button { padding:7px 6px; border-radius:8px; border:1px solid var(--line); background:transparent;
+    color:var(--text); cursor:pointer; font:inherit; font-size:12.5px; }
+  .seg button.on { background:var(--acc); border-color:var(--acc); color:#0b1220; font-weight:600; }
+  .seg button:focus-visible, select:focus-visible { outline:2px solid #fff; outline-offset:1px; }
+  select { width:100%; padding:7px 8px; border-radius:8px; border:1px solid var(--line); background:#1d212a; color:var(--text); font:inherit; font-size:12.5px; }
+  .kpis { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:12px 0 4px; }
+  .kpi { font-size:12px; color:var(--mute); }
+  .kpi b { display:block; color:var(--text); font-size:20px; font-weight:650; }
+  .kpi i { font-style:normal; font-size:12px; color:var(--mute); }
+  .lg div { font-size:12.5px; margin:3px 0; }
+  .lg span.n { color:var(--mute); float:right; }
+  .dot { display:inline-block; width:11px; height:11px; border-radius:2px; margin-right:7px; vertical-align:-1px; border:1px solid #3a4150; }
+  .note { font-size:12px; color:var(--mute); border-top:1px solid var(--line); margin-top:18px; padding-top:12px; }
+  .note a { color:var(--acc); }
+  #info { min-height:60px; font-size:12.5px; }
+  #info b { color:var(--text); display:inline; font-size:13.5px; }
+  table { border-collapse:collapse; width:100%; font-size:12.5px; }
+  td { padding:2px 0; } td:last-child { text-align:right; color:var(--text); }
+  .bar { height:6px; background:var(--acc); border-radius:3px; margin:1px 0 5px; }
+  @media (max-width: 800px) {
+    body { display:flex; flex-direction:column; }
+    #map { position:relative; inset:auto; height:58vh; flex:none; order:-1; }
+    #panel { position:relative; width:auto; height:auto; bottom:auto; border-right:0; border-bottom:1px solid var(--line); overflow:visible; flex:none; }
+  }
+  input[type=range] { width:100%; accent-color:var(--acc); margin:6px 0 4px; }
+  .mrow { display:flex; align-items:center; gap:10px; } .mrow b { font-size:20px; flex:1; } .mrow button { padding:6px 14px; border-radius:8px; border:1px solid var(--line); background:transparent; color:var(--text); font:inherit; cursor:pointer; }
+  svg text { fill:var(--mute); font-size:10px; }
+</style>
+</head>
+<body>
+<div id="panel">
+  <h1>Groundwater from space and wells</h1>
+  <p class="sub">Is groundwater higher or lower than usual? Every month from 2003 to 2022 on a 10&nbsp;km grid, from GRACE satellites, weather data and 3,202 wells. Click the map to see the history of a place.</p>
+  <h2>Show</h2>
+  <div class="seg two" id="modes"><button data-m="v">Groundwater level</button><button data-m="e">Typical error</button></div>
+  <div id="time">
+    <div class="mrow"><b id="mon"></b><button id="play" aria-label="Play the months">Play</button></div>
+    <input type="range" id="sl" min="0" value="0" aria-label="Month">
+    <div class="kpis" id="kpis"></div>
+  </div>
+  <h2 id="lgt">Level compared with 2003–2012</h2>
+  <div class="lg" id="lg"></div>
+  <h2>Selected place</h2>
+  <div id="info" class="kpi">Click the map.</div>
+  <div class="note">
+    <b>Level</b>: how far groundwater is above or below its own 2003–2012 average, in standard deviations. A value of −1 is clearly lower than usual.
+    <b>How good is it?</b> At wells and years the model never used (2013–2022), the median correlation is 0.88 with other wells close by, 0.82 when the next well is at least 10&nbsp;km away and 0.70 with no wells in the area.
+    <b>Typical error</b>: the median error measured in the same test. It is large compared with a single month's signal, so read regions, not single squares.<br><br>
+    September 2017 to December 2018 are missing: too little GRACE data between the two satellite missions. Shorter gaps are filled from the months around them. A research test, not an official groundwater map.<br><br>
+    Data: COST-G GravIS (GFZ); Li &amp; Kusche 2026, CC BY 4.0; GLDAS-2.2 (NASA); ERA5-Land (Copernicus); wells: GEMS-GER (Ohmer et al. 2026). &middot;
+    <a href="https://github.com/ayouboihi/grace-downscaling-germany">Code</a> &middot; Ayoub Oihi
+  </div>
+</div>
+<div id="map"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const map = L.map("map", { zoomSnap: .25, minZoom: 5, maxZoom: 11, preferCanvas: true });
+const esri = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_";
+L.tileLayer(esri + "Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 11, attribution: "Tiles &copy; Esri" }).addTo(map);
+L.tileLayer(esri + "Reference/MapServer/tile/{z}/{y}/{x}", { maxZoom: 11, pane: "shadowPane" }).addTo(map);
+const VC = [[-1.5, "#ec4647", "Much lower than usual (below −1.5)"], [-1, "#c05a5a", "Lower (−1.5 to −1)"], [-.5, "#8a5555", "Slightly lower (−1 to −0.5)"], [.5, "#4a4d55", "Usual (−0.5 to 0.5)"], [1, "#3f5f86", "Slightly higher (0.5 to 1)"], [1.5, "#3a78c0", "Higher (1 to 1.5)"], [99, "#6aabf1", "Much higher (above 1.5)"]];
+const EC = [[.6, "#cce3fd", "up to 0.60"], [.7, "#84b9f3", "0.60 to 0.70"], [.75, "#338ced", "0.70 to 0.75"], [.8, "#1b64be", "0.75 to 0.80"], [99, "#0e3d7e", "above 0.80"]];
+const pick = (C, x) => C.find(c => x < c[0]) || C[C.length - 1];
+const MN = ["January","February","March","April","May","June","July","August","September","October","November","December"], name = s => MN[+s.slice(5) - 1] + " " + s.slice(0, 4);
+const bin = (s, T) => new T(Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer);
+let D, V, E, W, R, N, mo = 0, mode = "v", sel = -1, mark, timer;
+const val = (t, i) => V[t * N + i] / D.scale;
+function draw() {
+  const C = mode === "v" ? VC : EC, cnt = C.map(() => 0); let low = 0, sum = 0;
+  for (let i = 0; i < N; i++) { const x = mode === "v" ? val(mo, i) : E[i] / 100, c = pick(C, x); cnt[C.indexOf(c)]++; if (mode === "v") { sum += x; if (x < -1) low++; } R[i].setStyle({ fillColor: c[1], color: c[1] }); }
+  $("mon").textContent = name(D.months[mo]); $("sl").value = mo; $("time").style.display = mode === "v" ? "" : "none";
+  $("lgt").textContent = mode === "v" ? "Level compared with 2003–2012" : "Median error, in standard deviations";
+  $("lg").innerHTML = C.map((c, k) => `<div><span class="dot" style="background:${c[1]}"></span>${c[2]}<span class="n">${Math.round(cnt[k] / N * 100)} %</span></div>`).join("");
+  $("kpis").innerHTML = `<div class="kpi">Clearly lower than usual<b>${Math.round(low / N * 100)} %</b><i>of the area, below −1</i></div><div class="kpi">Germany average<b>${(sum / N).toFixed(1).replace("-", "−")}</b><i>0 is the 2003–2012 mean</i></div>`;
+  document.querySelectorAll("#modes button").forEach(b => { const on = b.dataset.m === mode; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+  if (sel >= 0) info(sel);
+}
+function info(i) {
+  sel = i; if (mark) map.removeLayer(mark); mark = L.rectangle(R[i].getBounds(), { color: "#fff", weight: 2, fill: false, interactive: false }).addTo(map);
+  const w = 366, h = 130, Y = v => 10 + (3 - Math.max(-3, Math.min(3, v))) / 6 * 100, X = s => 24 + ((+s.slice(0, 4) - 2003) * 12 + +s.slice(5) - 1) / 239 * (w - 30);
+  let p = "", last = -9; D.months.forEach((m, t) => { const k = +m.slice(0, 4) * 12 + +m.slice(5); p += (k - last > 1 ? "M" : "L") + X(m).toFixed(1) + " " + Y(val(t, i)).toFixed(1); last = k; });
+  const v = val(mo, i);
+  $("info").innerHTML = `<b>${D.lat[i].toFixed(1)}° N, ${D.lon[i].toFixed(1)}° E</b><br>${name(D.months[mo])}: <b>${v.toFixed(1).replace("-", "−")}</b> &middot; ${pick(VC, v)[2].split(" (")[0].toLowerCase()}<br>Typical error ${(E[i] / 100).toFixed(2)} &middot; nearest well ${W[i] < 1 ? "under 1" : W[i]} km
+  <svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Groundwater level of this place, 2003 to 2022">${[-2, 0, 2].map(g => `<line x1="24" x2="${w - 6}" y1="${Y(g)}" y2="${Y(g)}" stroke="#2a2f3a"/><text x="0" y="${Y(g) + 3}">${g < 0 ? "−" + -g : g}</text>`).join("")}${[2005, 2010, 2015, 2020].map(y => `<text x="${X(y + "-01")}" y="${h - 4}" text-anchor="middle">${y}</text>`).join("")}
+  <path d="${p}" fill="none" stroke="#5aa0ec" stroke-width="1.6"/><circle cx="${X(D.months[mo])}" cy="${Y(v)}" r="4" fill="#fff"/></svg>`;
+}
+const stop = () => { clearInterval(timer); timer = 0; $("play").textContent = "Play"; };
+Promise.all(["data/groundwater.json", "data/states.geojson"].map(f => fetch(f).then(r => { if (!r.ok) throw r.status; return r.json(); }))).then(([d, s]) => {
+  D = d; N = D.lat.length; V = bin(D.v, Int8Array); E = bin(D.err, Uint8Array); W = bin(D.dist, Uint8Array);
+  R = D.lat.map((a, i) => L.rectangle([[a - .05, D.lon[i] - .05], [a + .05, D.lon[i] + .05]], { weight: .6, fillOpacity: .88, opacity: .88 }).on("click", () => { stop(); info(i); if (innerWidth <= 800) $("info").scrollIntoView({ behavior: "smooth", block: "center" }); }));
+  L.layerGroup(R).addTo(map); const st = L.geoJSON(s, { style: { color: "#0f1115", weight: 1, fill: false }, interactive: false }).addTo(map);
+  map.fitBounds(st.getBounds(), { padding: [10, 10] }); $("sl").max = D.months.length - 1; mo = D.months.indexOf("2022-09");
+  $("sl").oninput = e => { stop(); mo = +e.target.value; draw(); };
+  $("play").onclick = () => { if (timer) return stop(); if (mo === D.months.length - 1) mo = 0; $("play").textContent = "Pause"; timer = setInterval(() => { mo++; draw(); if (mo >= D.months.length - 1) stop(); }, 350); };
+  document.querySelectorAll("#modes button").forEach(b => b.onclick = () => { stop(); mode = b.dataset.m; draw(); }); draw();
+}).catch(e => { console.error(e); $("info").textContent = "The map data could not be loaded. Please reload the page."; });
+</script>
+</body>
+</html>
