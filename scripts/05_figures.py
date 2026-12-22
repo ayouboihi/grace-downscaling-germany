@@ -38,7 +38,7 @@ ws, n = slope(w["gwl"][:, s].T, wt); ws = np.where(n >= 120, ws * 100, np.nan)  
 cmap = LinearSegmentedColormap.from_list("div", ["#ec4647", "#f4a3a3", "#efefef", "#84b9f3", "#1b64be"])
 fig, axs = plt.subplots(1, 2, figsize=(9.4, 5.6))
 lim = 8; norm = TwoSlopeNorm(0, -lim, lim)
-im = axs[0].pcolormesh(g.lon - 0.5, g.lat - 0.5, gs, cmap=cmap, norm=norm, shading="nearest")
+im = axs[0].pcolormesh(g.lon, g.lat, gs, cmap=cmap, norm=norm, shading="nearest")
 axs[0].set_title("GRACE water storage trend, 1° cells\n(cm water per decade)", fontsize=10, loc="left")
 lim2 = 30; o = np.argsort(np.abs(np.nan_to_num(ws)))
 sc = axs[1].scatter(w["lon"][o], w["lat"][o], c=ws[o], s=7, cmap=cmap, norm=TwoSlopeNorm(0, -lim2, lim2), linewidths=0)
@@ -59,3 +59,16 @@ ax.set_xlabel("change in correlation with the well, downscaled minus interpolate
 [ax.spines[k].set_visible(False) for k in ("top", "right")]; ax.grid(axis="y", color=GRID); ax.set_axisbelow(True)
 ax.set_title(f"Better at {np.mean(gain > 0) * 100:.0f} % of wells, worse at {np.mean(gain < 0) * 100:.0f} %", loc="left", fontsize=11.5)
 fig.tight_layout(); fig.savefig(F / "f3_gain_per_well.png"); plt.close(); print("figures ok")
+# ---- 4: does the added detail help? both products (needs 06_published_product.py) ----
+Q = json.load(open(P / "published_product.json"))["no_season"]
+rows = [("own_01_minus_costg_1deg", "This project, 0.1°\nminus the 1° GRACE cell"), ("lk_025_minus_lk_1deg", "Li & Kusche, 0.25°\nminus its own 1° average"),
+        ("lk_025_minus_lk_3deg", "Li & Kusche, 0.25°\nminus its own 3° average")]
+fig, ax = plt.subplots(figsize=(8.2, 3.2))
+for i, (k, lab) in enumerate(rows):
+    q = Q[k]; ax.plot(q["ci95"], [-i, -i], color=S1, lw=2, solid_capstyle="round"); ax.scatter(q["median"], -i, s=60, color=S1, edgecolor="white", linewidth=1.5, zorder=3)
+    ax.text(0.031, -i, f"{q['median'] + 0.0:+.3f}   better at {q['better'] * 100:.0f} % of wells", va="center", color=INK, fontsize=9)
+ax.axvline(0, color=INK2, lw=0.8); ax.set_yticks([0, -1, -2], [r[1] for r in rows]); ax.set_xlim(-0.03, 0.062); ax.set_ylim(-2.5, 0.5)
+ax.set_xticks([-0.02, 0, 0.02]); ax.grid(axis="x", color=GRID, lw=0.8); ax.set_axisbelow(True); ax.tick_params(axis="y", length=0)
+[ax.spines[s].set_visible(False) for s in ("top", "right", "left")]; ax.set_xlabel("median change in correlation with the wells, no seasonal cycle (line: 95 % interval)")
+fig.suptitle("The added detail changes the median match with wells by 0.004 at most", x=0.02, ha="left", fontsize=11.5)
+fig.tight_layout(); fig.savefig(F / "f4_added_detail.png"); plt.close(); print("f4 ok")
