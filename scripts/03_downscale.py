@@ -4,7 +4,7 @@
 2. The same features averaged to the 1-degree GRACE cells; a model learns GRACE TWS from them.
    The model settings are fixed in advance (never tuned on the wells used later for validation).
 3. The model is applied on the 0.1 deg grid; the residual GRACE - model (per 1-degree cell) is added back
-   by bilinear interpolation, so the fine field still averages to GRACE.
+   by bilinear interpolation, then a small offset per cell makes the fine field average exactly to GRACE.
 4. Groundwater storage GWS = TWS - soil water (0-289 cm) - snow, all from ERA5-Land at the same scale.
 Run: ./run.sh scripts/03_downscale.py"""
 import json, numpy as np, pandas as pd, xarray as xr
@@ -63,6 +63,7 @@ Xc = np.stack([agg(F[k])[ti][:, train_cells] for k in F] +
               [np.repeat(msin[ti][:, None], len(train_cells), 1), np.repeat(mcos[ti][:, None], len(train_cells), 1)], -1)
 yc = tws[:, train_cells]; Tn, Cn, Fn = Xc.shape
 X2, y2 = Xc.reshape(-1, Fn), yc.reshape(-1)
+np.savez_compressed(P / "coarse.npz", X=Xc.astype("float32"), y=yc, lat=glat[train_cells // len(glon)], lon=glon[train_cells % len(glon)])
 tt = np.repeat(np.arange(Tn), Cn); cc = np.tile(train_cells, Tn)
 def hgb(): return HistGradientBoostingRegressor(max_iter=600, learning_rate=0.05, max_leaf_nodes=31, min_samples_leaf=40, l2_regularization=1.0, random_state=0)
 
@@ -93,6 +94,9 @@ def interp(field):                                                              
     f = RegularGridInterpolator((glat[::-1], glon), field[::-1], bounds_error=False, fill_value=None)
     return f(pts).astype("float32")
 down = fine + np.stack([interp(res[j]) for j in range(len(gm))])
+rep["mass_error_before_offset_cm"] = round(float(np.nanmean(np.abs(agg(down)[:, train_cells] - tws[:, train_cells]))), 3)
+off = tws - agg(down); off = np.where(np.isfinite(off), off, 0)                       # exact mass offset per cell and month
+down[:, ok] += off[:, cell[ok]].astype("float32")
 twsc = np.where(np.isfinite(tws), tws, 0).reshape(len(gm), len(glat), len(glon))
 bil = np.stack([interp(twsc[j]) for j in range(len(gm))])                              # plain interpolation of GRACE
 store_f = (F["sm"] + F["swe"])[ti]
@@ -106,7 +110,7 @@ out = dict(months=gm.values, lat=lat[iy], lon=lon[ix], ok=ok,
            store_fine=store_f, sm_fine=F["sm"][ti])
 np.savez_compressed(P / "downscaled.npz", **out)
 mass = np.nanmean(np.abs(agg(down)[:, train_cells] - tws[:, train_cells]))
-rep["mass_error_cm"] = round(float(mass), 3)
+rep["mass_error_cm"] = round(float(mass), 5)
 imp = dict(zip(names, np.round(np.corrcoef(np.c_[X2, y2].T)[-1, :-1], 3)))
 rep["corr_with_grace"] = imp
 json.dump(rep, open(P / "downscale_report.json", "w"), indent=1); print("mass error", rep["mass_error_cm"], "cm"); print("saved")
