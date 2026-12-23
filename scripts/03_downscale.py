@@ -17,7 +17,7 @@ R = Path(__file__).resolve().parents[1]; P = R / "data/proc"
 BASE = ("2003-01", "2022-12")
 
 # ---------- ERA5-Land on the fine grid ----------
-e = xr.open_mfdataset(sorted((R / "data/raw/era5l").glob("era5l_*.nc")), combine="by_coords").rename(valid_time="time").load()
+from era import load; e = load().load()
 e = e.sortby("time"); months = pd.DatetimeIndex(e.time.values)
 lat, lon = e.latitude.values, e.longitude.values
 land = np.isfinite(e.swvl1.isel(time=0).values) & (lat[:, None] < 57) & (lon[None, :] < 20)

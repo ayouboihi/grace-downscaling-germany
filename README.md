@@ -88,10 +88,10 @@ The same comparison with wells averaged over areas (model on the 0.1° grid with
 |---|---:|---:|---:|---:|
 | GRACE (COST-G) | 0.64 | 0.79 | 0.82 | 0.90 |
 | Li & Kusche | 0.68 | 0.82 | 0.84 | **0.94** |
-| model, weather + satellites | **0.70** | **0.85** | **0.90** | 0.93 |
+| model, weather + satellites | **0.70** | **0.84** | **0.89** | 0.92 |
 
 For Germany as a whole this simpler model is no better than Li & Kusche alone, and the values rest on one series
-(95 % interval 0.88 to 0.96 for both). The months differ from the table above, so the two tables cannot be compared directly.
+(95 % interval 0.86 to 0.96, Li & Kusche 0.88 to 0.96). The months differ from the table above, so the two tables cannot be compared directly.
 
 ### The map: model plus wells
 
@@ -99,11 +99,11 @@ The map adds the wells back: the difference between wells and model is spread by
 
 | nearest well used | 0.5 km | 5 km | 10 km | 20 km | 40 km | 80 km |
 |---|---:|---:|---:|---:|---:|---:|
-| **map (model + wells)** | 0.884 | **0.839** | **0.816** | 0.789 | 0.757 | 0.719 |
+| **map (model + wells)** | 0.884 | **0.839** | **0.815** | 0.788 | 0.756 | 0.716 |
 | wells only, kriging | 0.872 | 0.835 | 0.812 | **0.791** | **0.766** | **0.733** |
 | wells only, inverse distance | **0.887** | 0.833 | 0.803 | 0.777 | 0.750 | 0.712 |
 
-- **Where wells are close, the wells do the work.** The model adds at most 0.007 per well (median) over kriging, nothing from 10 km on, and at 80 km the wells alone are slightly better (0.015).
+- **Where wells are close, the wells do the work.** The model adds at most 0.007 per well (median) over kriging, nothing from 10 km on, and at 80 km the wells alone are slightly better (0.019).
   In a country with this many wells, satellites hardly improve a map; their value is in regions without wells.
 - **Error:** half of the map has a well within about 10 km. The typical (median) error is 0.54 to 0.83 standard deviations,
   measured in the same test and shown on the map. Read regions, not single squares.
@@ -118,14 +118,14 @@ Here the model learns GRACE itself from ERA5-Land at 1°, runs at 0.1°, and wel
 
 | | |
 |---|---|
-| **Downscaled vs. 1° GRACE at the wells** | median change in correlation **−0.005** (95 % interval −0.008 to −0.003), better at 37 % of wells. Without the exact mass offset it is −0.002 (−0.005 to +0.002): no difference. |
+| **Downscaled vs. 1° GRACE at the wells** | median change in correlation **−0.006** (95 % interval −0.009 to −0.003), better at 37 % of wells. Without the exact mass offset it is −0.003 (−0.008 to +0.001): no difference. |
 | **Within one 1° cell** (55 cells with ≥ 5 wells) | does the product know how a well deviates from the cell's average? Median r **0.03**, close to zero. |
-| **Guessing a hidden GRACE cell** | plain interpolation is off by **0.25 cm**, the downscaling chain by **1.11 cm**. With a whole 3° block hidden: 0.68 against 1.45 cm. |
+| **Guessing a hidden GRACE cell** | plain interpolation is off by **0.25 cm**, the downscaling chain by **1.14 cm**. With a whole 3° block hidden: 0.68 against 1.50 cm. |
 | ERA5-Land soil water alone, no GRACE | matches the wells about as well as the GRACE cell (r 0.60 monthly). |
-| **"Groundwater" = GRACE − ERA5-Land soil water − snow** | correlates **negatively** with the wells (r −0.24). ERA5-Land soil water and snow swing more than GRACE's total storage (standard deviation 8.0 vs 6.3 cm; larger at 91 % of wells), so the subtraction leaves mostly "minus soil". |
+| **"Groundwater" = GRACE − ERA5-Land soil water − snow** | correlates **negatively** with the wells (r −0.25). ERA5-Land soil water and snow swing more than GRACE's total storage (standard deviation 8.0 vs 6.3 cm; larger at 91 % of wells), so the subtraction leaves mostly "minus soil". |
 | **GLDAS-2.2 groundwater** | does not have this problem (r 0.59): storage and soil water come from one model that also assimilates GRACE. |
 | Trends 2003–2022 | GRACE loses most water in the south (−6.8 cm per decade south of 48.5° N, −3.8 north of 52.5° N). The wells show the opposite: −2 cm per decade in the south, −13 in the north. Li & Kusche and GLDAS inherit the GRACE pattern. |
-| Model check at the GRACE scale | R² 0.69 on unseen regions, but **−0.29 on the unseen years 2019–2026**: the model misses part of the storage loss GRACE shows after 2018. ERA5-Land has no groundwater, which is a likely reason. |
+| Model check at the GRACE scale | R² 0.65 on unseen regions, but **−0.34 on the unseen years 2019–2026**: the model misses part of the storage loss GRACE shows after 2018. ERA5-Land has no groundwater, which is a likely reason. |
 
 ![Trends](figures/f2_trends_grace_vs_wells.png)
 
@@ -149,7 +149,7 @@ to 1° and 3°, so only the added detail differs.
 | the same, averaged to 1° | 0.591 | 0.579 | 0.634 |
 | the same, averaged to 3° | 0.587 | 0.581 | 0.641 |
 | COST-G GRACE, 1° cell | 0.592 | 0.557 | 0.633 |
-| this project, 0.1° | 0.589 | 0.545 | 0.626 |
+| this project, 0.1° | 0.588 | 0.547 | 0.625 |
 | ERA5-Land soil water, no GRACE | 0.593 | 0.594 | 0.609 |
 
 - **Li & Kusche is the best GRACE product here**, but not because of the detail: averaged to 3°, it still scores higher than the
@@ -165,6 +165,7 @@ to 1° and 3°, so only the added detail differs.
    - GRACE / GRACE-FO terrestrial water storage, COST-G GravIS RL02 (GFZ), 1° grid, April 2002 – July 2026.
    - ERA5-Land monthly means, 0.1°: precipitation, evaporation, potential evaporation, runoff, temperature,
      snow and soil water in four layers (0–289 cm), 2001–2026, Central Europe (2–20° E, 44–57° N).
+     Precipitation, evaporation and runoff of September 2022 to February 2024 come from another ERA5-Land product, see *Correction*.
    - 3,207 groundwater wells with weekly levels 1991–2022 from all federal states (GEMS-GER, Ohmer et al. 2026),
      averaged to months. **In part 2 the wells are never used for training or tuning**; the model settings were fixed in advance.
 2. **Downscaling** (the common statistical recipe, e.g. Pascal et al. 2022)
@@ -193,6 +194,16 @@ to 1° and 3°, so only the added detail differs.
 - **Germany is a hard case:** many wells, small differences between regions, and a GRACE trend whose south-north gradient
   the wells do not share. That gradient is consistent with signal leaking in from the Alps (glacier loss), but this study does not prove it.
 
+## Correction (23 December 2026)
+
+In the ERA5-Land monthly means, all summed variables are wrong from September 2022 to February 2024
+([known ECMWF issue](https://forum.ecmwf.int/t/issue-affecting-era5-land-monthly-averaged-reanalysis-for-the-period-september-2022-to-february-2024/2370)):
+over the area used here the files hold about half of the real precipitation, evaporation and runoff. The first version of this project used them.
+They are now replaced as ECMWF advises, with the monthly means by hour of day at 00:00. In the good months before and after (August 2022, March 2024) both products are identical.
+
+- **Not affected:** the LSTM, the tables "Final models" and "What each input adds", and the continued wells. They take rain and evaporation from the data set of the wells, and only soil water from ERA5-Land.
+- **Recomputed:** the map and its model, and part 2. Scores change by 0.01 or less at the wells and no conclusion changes. In the map only September to December 2022 differ, by 0.1 standard deviations on average (at most 0.8).
+
 ## Limits
 
 - Part 1 has one split into regions and one split into years, with model settings fixed in advance.
@@ -206,6 +217,7 @@ to 1° and 3°, so only the added detail differs.
 
 ```bash
 ./run.sh scripts/01_era5land.py      # ERA5-Land download (needs a free CDS key in ~/.cdsapirc), ~5 MB a year
+./run.sh scripts/01b_era5land_fix.py # correct values for Sept 2022 to Feb 2024, 4 MB
 ./run.sh scripts/02_inputs.py        # GRACE subset + monthly wells (from the groundwater-drought-germany project)
 ./run.sh scripts/03_downscale.py     # model, 0.1° fields, checks at the GRACE scale
 ./run.sh scripts/03b_withheld.py     # hidden-cell test against plain interpolation

@@ -14,7 +14,7 @@ def zscore(a, ref):                                                             
 def grid_inputs():
     """ERA5-Land weather and COST-G GRACE on the 0.1-degree land points. dict name -> (months x points), months, lat, lon"""
     d = np.load(P / "downscaled.npz"); la, lo = d["lat"], d["lon"]; m = (la > 47.1) & (la < 55.2) & (lo > 5.7) & (lo < 15.3) & d["ok"]; la, lo = la[m], lo[m]
-    e = xr.open_mfdataset(sorted((R / "data/raw/era5l").glob("era5l_*.nc")), combine="by_coords").rename(valid_time="time").sortby("time")
+    from era import load; e = load()
     e = e.sel(latitude=xr.DataArray(la, dims="p"), longitude=xr.DataArray(lo, dims="p"), method="nearest").load(); t = pd.DatetimeIndex(e.time.values)
     v = lambda n: pd.DataFrame(e[n].transpose("time", "p").values.astype("float64"), index=t); day = np.asarray(t.days_in_month)[:, None]
     sm = v("swvl1") * 7 + v("swvl2") * 21 + v("swvl3") * 72 + v("swvl4") * 189; pr = v("tp") * 1000 * day; wb = pr + v("e") * 1000 * day
