@@ -5,10 +5,13 @@ Many studies "downscale" GRACE to a few kilometres with machine learning. This p
 
 1. **Does the usual recipe help?** No. It matches real wells no better than plain GRACE does.
 2. **What does work?** Letting the model **learn from wells**, with GRACE as one input next to local weather, aquifer and soil.
-   At wells, regions and years it never saw, the median correlation rises from **0.65 (GRACE) to 0.76**,
-   and it sees differences inside a GRACE cell that GRACE cannot see (0.00 → 0.25).
+   In regions and years it never saw, an LSTM network reaches a median correlation of **0.80 at single wells (GRACE: 0.65)**
+   and **0.95 for regions of about 270 km (GRACE: 0.84)**. It also sees differences inside a GRACE cell that GRACE cannot see (0.02 → 0.33).
 
-![What each input adds](figures/f5_supervised_gain.png)
+A second use: a well that is **no longer measured** can be continued from its own history, weather and other wells with a median correlation of **0.94**
+(ten years, 2013–2022, never used in training).
+
+![Two uses](figures/f8_two_uses.png)
 
 **Interactive map:** monthly groundwater level at 0.1° (about 10 km), February 2003 – December 2022: open `docs/index.html` with a local web server.
 
@@ -20,20 +23,62 @@ Target: the monthly level of each well, scaled with its own mean and spread. Tra
 the test wells lie in 2° × 2° blocks whose wells were all left out of training. Each test well's own mean and spread up to 2012 are used
 to scale it, so the test is about ups and downs, not about the absolute level.
 
-| at 3,150 unseen wells, 93 test months | median r | wells with r > 0.8 | inside a 1° cell |
+**Final models** (3,150 wells, 93 test months, every well predicted by a model that never saw its block):
+
+| | one well | wells with r > 0.8 | inside a 1° cell | 1° areas | 3° areas | Germany |
+|---|---:|---:|---:|---:|---:|---:|
+| GRACE alone (COST-G) | 0.65 | 17 % | 0.02 | 0.82 | 0.84 | 0.90 |
+| boosted trees, all inputs | 0.76 | 36 % | 0.25 | 0.90 | 0.94 | 0.96 |
+| LSTM, weather and attributes only | 0.77 | 43 % | 0.33 | 0.91 | 0.94 | 0.95 |
+| **LSTM, all inputs** | **0.80** | **48 %** | **0.33** | **0.92** | **0.95** | **0.97** |
+| LSTM + wells of other regions, same month | 0.81 | 53 % | 0.33 | – | – | – |
+
+- **Gain of the LSTM over GRACE:** +0.122 per well (median; 95 % interval 0.109 to 0.139), better at 85 % of wells.
+- **Satellites and ERA5-Land add a little:** +0.015 (0.005 to 0.022) for the LSTM. Most of the skill comes from weather and well attributes.
+- The last row also uses measurements from wells outside the hidden 2° block, so its area averages would partly check wells against wells; they are left out.
+- The size of the error is less good than the timing: median NSE is 0.40 for the LSTM. High and low phases are right more often than their exact depth.
+
+**What each input adds** (boosted trees):
+
+![What each input adds](figures/f5_supervised_gain.png)
+
+| | median r | inside a 1° cell |
+|---|---:|---:|
+| Li & Kusche alone (0.25°) | 0.69 | 0.07 |
+| local weather (1–60 months) | 0.70 | 0.16 |
+| + aquifer, soil, terrain, land use | 0.72 | 0.25 |
+| + GRACE | 0.74 | 0.25 |
+| + all satellite products and ERA5-Land | 0.76 | 0.25 |
+
+### What the literature suggested, and what helped
+
+| Idea | Source | Result here |
+|---|---|---|
+| Global LSTM with site attributes | Heudorfer et al. 2024; Ohmer & Liesch 2026 | **helps:** 0.755 → 0.795 |
+| Wells of other regions as donors | Haaf et al. 2023 | **helps:** 0.755 → 0.774 (trees), 0.795 → 0.809 (LSTM) |
+| Longer memory, up to 132 months | Ebeling et al. 2025 | no gain (0.750) |
+| Response time predicted from depth and aquifer | Bloomfield & Marchant 2013; Kumar et al. 2016 | no gain (0.753) |
+
+Settings were fixed in advance, but the ideas were compared on the test data, so the best score may be slightly optimistic.
+Ebeling et al. (2025) find that weather explains about half of the head variations in Germany, so r well above 0.8 at a single unmonitored place is hard to expect.
+
+### Continuing a well that is no longer measured
+
+Each well gets its own ridge regression, fitted up to 2012 on weather, satellites and up to 40 other wells. From 2013 on its own values are hidden.
+
+| | median r | wells with r ≥ 0.9 | wells with r ≥ 0.95 |
 |---|---:|---:|---:|
-| GRACE alone (COST-G, 1°) | 0.65 | 17 % | 0.00 |
-| Li & Kusche alone (0.25°) | 0.69 | 22 % | 0.07 |
-| model: local weather (1–60 months) | 0.70 | 22 % | 0.16 |
-| + aquifer, soil, terrain, land use | 0.72 | 27 % | 0.25 |
-| + GRACE | 0.74 | 30 % | 0.25 |
-| **+ all satellite products and ERA5-Land** | **0.76** | **36 %** | **0.25** |
+| weather + satellites | 0.85 | 27 % | 5 % |
+| + wells at least 20 km away | 0.91 | 53 % | 22 % |
+| + wells at least 5 km away | 0.93 | 61 % | 34 % |
+| **+ wells at least 0.5 km away** | **0.94** | **69 %** | **47 %** |
+| for comparison: best single other well (≥ 0.5 km) | 0.92 | 56 % | |
 
-- **Gain over GRACE:** +0.084 per well (median; 95 % interval 0.071 to 0.118), better at 79 % of wells. Over Li & Kusche: +0.057 (0.028 to 0.091).
-- **The satellites add something:** +0.029 (0.021 to 0.041) on top of weather and aquifer. COST-G GRACE alone adds +0.013 (0.005 to 0.018).
-- **The local detail comes from weather and aquifer data, not from GRACE.** Adding GRACE leaves the score inside a cell unchanged.
+- **Satellites do not matter here:** without them the result is the same (0.94, and 0.91 from 20 km). Other wells carry the information.
+- Months that the data set filled in from neighbouring wells were removed; counting only fully measured months gives the same result (0.944).
+- Check against a published benchmark on the same data: single-well networks reach a median NSE of 0.49 (weekly, Ohmer & Liesch 2026); weather + satellites give 0.50 here (monthly).
 
-### How large must an area be?
+### How large must an area be? (model of the map)
 
 ![Skill by scale](figures/f6_skill_by_scale.png)
 
@@ -45,8 +90,8 @@ The same comparison with wells averaged over areas (model on the 0.1° grid with
 | Li & Kusche | 0.68 | 0.82 | 0.84 | **0.94** |
 | model, weather + satellites | **0.70** | **0.85** | **0.90** | 0.93 |
 
-For Germany as a whole the model is no better than Li & Kusche alone, and the values rest on one series
-(95 % interval 0.88 to 0.96 for both). A single well will not reach 0.95 from space: pumping, rivers and local geology are missing.
+For Germany as a whole this simpler model is no better than Li & Kusche alone, and the values rest on one series
+(95 % interval 0.88 to 0.96 for both). The months differ from the table above, so the two tables cannot be compared directly.
 
 ### The map: model plus wells
 
@@ -150,8 +195,8 @@ to 1° and 3°, so only the added detail differs.
 
 ## Limits
 
-- Part 1 has one split into regions and one split into years, and one model type with settings fixed in advance.
-- The map uses only inputs that exist on the whole grid, so it does not contain the aquifer data of the best model.
+- Part 1 has one split into regions and one split into years, with model settings fixed in advance.
+- The map uses only inputs that exist on the whole grid, so it does not contain the well and aquifer data of the LSTM.
 - In part 2, three products were tested: one common recipe (gradient boosting + residual correction) and two published ones.
   The result holds for Germany; regions with strong local pumping may differ.
 - Wells measure the water level at one point; GRACE and ERA5-Land are area averages. Correlation ignores the storage coefficient.
@@ -176,6 +221,10 @@ to 1° and 3°, so only the added detail differs.
 ./run.sh scripts/12_map.py           # monthly maps and measured error -> docs/data
 ./run.sh scripts/13_significance.py  # bootstrap intervals
 ./run.sh scripts/14_figures_wells.py
+./run.sh scripts/15_methods.py base  # also: memory, matched, donors
+./run.sh scripts/16_lstm.py prep     # then: ENV=torchenv ./run.sh scripts/16_lstm.py sat 0   (nosat|sat|don, seeds 0 and 1)
+./run.sh scripts/17_continue_wells.py main   # also: nosat
+./run.sh scripts/18_final_scores.py
 ```
 The well data (GEMS-GER) are not redistributed here; get them from the original source.
 
@@ -186,6 +235,12 @@ The well data (GEMS-GER) are not redistributed here; get them from the original 
 - Ohmer, M. et al. (2026): GEMS-GER, groundwater levels and features for Germany.
 - Pascal, C. et al. (2022): Evaluating downscaling methods of GRACE data: a case study over a fractured crystalline aquifer in southern India. HESS 26, 4169–4186.
 - Khadiri, Y. et al. (2026): Machine learning-based downscaling of GLDAS-derived groundwater storage in semi-arid regions. Sustainability 18, 13097.
+- Bloomfield, J., Marchant, B. (2013): Analysis of groundwater drought building on the standardised precipitation index approach. HESS 17, 4769–4787.
+- Ebeling, P. et al. (2025): groundwater head responses to meteorological variability across Germany. HESS 29, 2925.
+- Haaf, E. et al. (2023): Data-driven estimation of groundwater level time-series at unmonitored sites using comparative regional analysis. Water Resources Research.
+- Heudorfer, B. et al. (2024): global LSTM models with static attributes for groundwater levels, cited after Ohmer & Liesch (2026).
+- Kumar, R. et al. (2016): Multiscale evaluation of the Standardized Precipitation Index as a groundwater drought indicator. HESS 20, 1117–1131.
+- Ohmer, M., Liesch, T. (2026): Never train a deep learning model on a single well? HESS 30, 2373–2394.
 - Li, B. et al. (2019): Global GRACE data assimilation for groundwater and drought monitoring. Water Resources Research 55, 7564–7586 (GLDAS-2.2).
 - Li, F., Kusche, J. (2026): Reproducing GRACE total water storage change at finer spatial scales. GRL 53, e2025GL119881. Data: doi:10.5281/zenodo.17265162 (CC BY 4.0).
 
