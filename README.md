@@ -13,7 +13,7 @@ A second use: a well that is **no longer measured** can be continued from its ow
 
 ![Two uses](figures/f8_two_uses.png)
 
-**Interactive map:** monthly groundwater level at 0.1° (about 10 km), February 2003 – December 2022: open `docs/index.html` with a local web server.
+**[Interactive map](https://ayouboihi.github.io/grace-downscaling-germany/):** monthly groundwater level at 0.1° (about 10 km), February 2003 – December 2022. It uses the simpler boosted-tree model plus the wells, not the LSTM.
 
 ![Maps](figures/f7_maps.png)
 

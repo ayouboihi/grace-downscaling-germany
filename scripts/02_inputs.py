@@ -2,7 +2,7 @@
 Run: ./run.sh scripts/02_inputs.py"""
 import numpy as np, pandas as pd, xarray as xr
 from pathlib import Path
-R = Path(__file__).resolve().parents[1]; G = Path("C:/Users/mon pc/Desktop/groundwater-drought-germany/data")
+R = Path(__file__).resolve().parents[1]; G = Path(__file__).resolve().parents[2] / Path("groundwater-drought-germany/data")
 ds = xr.open_dataset(G / "raw/GRAVIS-3_COSTG_0200_TWS_GRID_GFZ_0001.nc")
 print("tws units:", ds.tws.attrs.get("units"), "| leakage units:", ds.leakage.attrs.get("units"))
 g = ds[["tws", "std_tws", "leakage"]].sel(lat=slice(56.5, 44.5), lon=slice(2.5, 19.5)).load()

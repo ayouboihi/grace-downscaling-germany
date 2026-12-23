@@ -6,7 +6,7 @@ from pathlib import Path
 from scipy.spatial import cKDTree
 from sklearn.ensemble import HistGradientBoostingRegressor
 warnings.filterwarnings("ignore")
-P = Path(__file__).resolve().parents[1] / "data/proc"; G0 = Path("C:/Users/mon pc/Desktop/groundwater-drought-germany/data/processed")
+P = Path(__file__).resolve().parents[1] / "data/proc"; G0 = Path(__file__).resolve().parents[2] / Path("groundwater-drought-germany/data/processed")
 w = np.load(P / "wells_monthly.npz", allow_pickle=True); idx = pd.DatetimeIndex(w["months"]); W = pd.DataFrame(w["gwl"].T.astype("float64"), index=idx).interpolate(limit=3)
 g = np.load(G0 / "wells.npz", allow_pickle=True); dv = list(g["dyn_vars"]); di = pd.DatetimeIndex(g["dates"]); st = pd.read_csv(G0 / "static.csv")
 lat, lon = w["lat"], w["lon"]

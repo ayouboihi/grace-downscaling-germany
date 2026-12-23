@@ -25,7 +25,7 @@ fig.suptitle("Downscaled GRACE matches the wells no better than the 1° cell", x
 fig.tight_layout(); fig.savefig(F / "f1_correlation_with_wells.png"); plt.close()
 # ---- 2: trend maps ----
 d = np.load(P / "downscaled.npz"); w = np.load(P / "wells_monthly.npz", allow_pickle=True)
-de = gpd.read_file("C:/Users/mon pc/Desktop/groundwater-drought-germany/data/processed/de_states.geojson").to_crs(4326)
+de = gpd.read_file(R.parent / "groundwater-drought-germany/data/processed/de_states.geojson").to_crs(4326)
 g = xr.open_dataset(P / "grace.nc").tws.sel(time=slice("2003-01", "2022-12"))
 tt = ((g.time - g.time[0]).dt.days / 3652.5).values
 def slope(a, t):

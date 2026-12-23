@@ -2,7 +2,7 @@
 # Run a project script with a conda environment on Windows (Git Bash), without "conda activate".
 # Usage: ./run.sh scripts/01_build_composites.py [args]      (geoenv, default)
 #        ENV=torchenv ./run.sh scripts/05_train_models.py
-E="/c/Users/mon pc/.conda/envs/${ENV:-geoenv}"
+E="$HOME/.conda/envs/${ENV:-geoenv}"
 export PATH="$E:$E/Library/mingw-w64/bin:$E/Library/usr/bin:$E/Library/bin:$E/Scripts:$PATH" PYTHONWARNINGS=ignore
 if [ -f "$E/Library/share/proj/proj.db" ]; then
   export GDAL_DATA="$E/Library/share/gdal" PROJ_DATA="$E/Library/share/proj"
